@@ -299,6 +299,16 @@
     return c.toDataURL('image/jpeg', 0.7);
   }
 
+  function thumb() {
+    var src = selfieMode ? shot : $('video');
+    if (!src) return '';
+    var sw = selfieMode ? src.width : src.videoWidth, sh = selfieMode ? src.height : src.videoHeight;
+    if (!sw || !sh) return '';
+    var c = document.createElement('canvas'); c.width = 96; c.height = Math.round(sh * 96 / sw);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.6);
+  }
+
   /* ---------------- GPS ---------------- */
   function startGps() {
     if (!navigator.geolocation) { setStat('Gps', 'err', 'GPS not supported on this phone/browser.'); return; }
@@ -340,7 +350,7 @@
     if (busy || !gpsFresh()) return;
     if (me.faceRequired && !(faceFresh() && face.ok)) return;
     var payload = { code: me.code, pin: me.pin, type: type, lat: gps.lat, lng: gps.lng, acc: gps.acc,
-                    descriptor: face ? face.descriptor : null, photo: snapshot() };
+                    descriptor: face ? face.descriptor : null, photo: snapshot(), thumb: thumb() };
     setBusy(true); message('punchMsg', 'ok', 'Saving…');
     google.script.run
       .withSuccessHandler(function (r) {
