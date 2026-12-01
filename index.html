@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Attendance</title>
+<title>Tradex Free Zone Attendance</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f1b2d">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -49,8 +49,8 @@
 
   <!-- ============ LOGIN ============ -->
   <div id="vLogin">
-    <h1>Attendance</h1>
-    <div class="sub">Sign in with your employee code and PIN</div>
+    <h1>Tradex Free Zone Attendance</h1>
+    <div class="sub">Site staff attendance. Sign in with your employee code and PIN.</div>
     <div class="card" style="margin-top:14px">
       <label for="code">Employee code</label>
       <input id="code" autocomplete="off" autocapitalize="characters">
@@ -116,7 +116,7 @@
       withSuccessHandler: function (f) { ok = f; return o; },
       withFailureHandler: function (f) { fail = f; return o; }
     };
-    ['login', 'enroll', 'punch'].forEach(function (fn) {
+    ['login', 'enroll', 'punch', 'ping'].forEach(function (fn) {
       o[fn] = function () {
         var args = Array.prototype.slice.call(arguments);
         fetch(API, { method: 'POST', redirect: 'follow',
@@ -131,7 +131,7 @@
   var me = null;            // {code, pin, name, enrolled, faceRequired, openSince, face, threshold}
   var face = null;          // {descriptor:[128], at:ms, ok:bool}
   var gps = null;           // {lat, lng, acc, at:ms}
-  var selfieMode = false, shot = null, busy = false, modelsReady = false, loopTimer = null, watchId = null, stream = null;
+  var modelsP = null, selfieMode = false, shot = null, busy = false, modelsReady = false, loopTimer = null, watchId = null, stream = null;
 
   function show(el, on) { $(el).classList.toggle('hide', !on); }
   function setStat(which, state, text) {
@@ -232,12 +232,12 @@
   }
 
   function loadModels() {
-    if (modelsReady) return Promise.resolve();
-    return Promise.all([
+    if (modelsP) return modelsP;
+    return modelsP = Promise.all([
       faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),
       faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),
       faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)
-    ]).then(function () { modelsReady = true; });
+    ]).then(function () { modelsReady = true; }).catch(function (e) { modelsP = null; throw e; });
   }
 
   function loop() {
@@ -385,6 +385,10 @@
   var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
   if (isIos && !standalone) show('iosTip', true);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  /* ---------------- warm up: wake the server and load face models before login ---------------- */
+  google.script.run.withSuccessHandler(function () {}).withFailureHandler(function () {}).ping();
+  setTimeout(function () { loadModels().catch(function () {}); }, 500);
 
   /* ---------------- clock ---------------- */
   setInterval(function () {
